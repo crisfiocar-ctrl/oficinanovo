@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Sistema de Gestão de Oficina</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+            background: #f0f2f5;
+        }
+
+        .splash-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+
+        .splash-content {
+            text-align: center;
+            color: white;
+            animation: fadeInUp 0.5s ease;
+        }
+
+        .splash-content .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+
+        .splash-container.hide { opacity: 0; pointer-events: none; }
+
+        .login-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1001;
+        }
+
+        .login-container.active { display: flex; }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+
+        .login-card h2 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome-text {
+            color: #667eea;
+            font-weight: 500;
+            margin-bottom: 1.5rem;
+        }
+
+        .main-app { display: none; min-height: 100vh; }
+
+        .sidebar {
+            position: fixed;
+            left: -280px;
+            top: 0;
+            width: 280px;
+            height: 100%;
+            background: white;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            transition: left 0.3s ease;
+            z-index: 1002;
+            overflow-y: auto;
+        }
+
+        .sidebar.active { left: 0; }
+        .sidebar-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1001;
+            display: none;
+        }
+        .sidebar-overlay.active { display: block; }
+
+        .sector-tabs {
+            background: white;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            white-space: nowrap;
+            padding: 10px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .sector-tab {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .sector-tab:hover { background: #e9ecef; transform: translateY(-2px); }
+        .sector-tab.active { background: #007bff; color: white; }
+        .sector-tab .count {
+            background: rgba(0,0,0,0.1);
+            border-radius: 20px;
+            padding: 2px 8px;
+            margin-left: 8px;
+            font-size: 12px;
+        }
+
+        .vehicle-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid #007bff;
+        }
+
+        .vehicle-card:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+
+        .status-badge {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .status-entrada { background: #28a745; color: white; }
+        .status-pendente { background: #fd7e14; color: white; }
+        .status-saida { background: #dc3545; color: white; }
+
+        .notification-badge {
+            position: relative;
+        }
+        .notification-count {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: red;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 10px;
+        }
+
+        .search-container {
+            background: white;
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .search-input-group { display: flex; gap: 10px; }
+        .search-input-group input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
+
+        .btn-camera {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #007bff;
+            color: white;
+            border: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+        .btn-camera:hover { background: #0056b3; transform: scale(1.05); }
+
+        .signature-container {
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            margin: 10px 0;
+            background: white;
+        }
+        .signature-canvas {
+            width: 100%;
+            height: 150px;
+            background: white;
+            touch-action: none;
+        }
+
+        .approval-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid #fd7e14;
+            cursor: pointer;
+        }
+
+        .notification-item {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 3px solid #007bff;
+        }
+        .notification-item:hover { background: #f8f9fa; transform: translateX(5px); }
+        .notification-item.unread { background: #e3f2fd; border-left-color: #fd7e14; }
+
+        .media-gallery {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .media-item {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .media-item img, .media-item video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .delete-media {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: rgba(255,0,0,0.7);
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            cursor: pointer;
+        }
+
+        @media (max-width: 768px) {
+            .sector-tabs { flex-wrap: nowrap; overflow-x: auto; }
+            .sector-tab { flex-shrink: 0; }
+            .media-item { width: 70px; height: 70px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Splash Screen -->
+<div class="splash-container" id="splashContainer">
+    <div class="splash-content">
+        <h1>🌌 Pós Vendas Vigorito</h1>
+        <p>Gestão de Oficina</p>
+        <div class="spinner"></div>
+        <p class="mt-3">Carregando sistema...</p>
+    </div>
+</div>
+
+<!-- Login Container -->
+<div class="login-container" id="loginContainer">
+    <div class="login-card">
+        <h2>🌌 Pós Vendas Vigorito</h2>
+        <p class="welcome-text">Bem Vindo</p>
+        <form id="loginForm">
+            <div class="mb-3">
+                <label class="form-label">Usuário</label>
+                <input type="text" class="form-control" id="username" required autocomplete="off">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Senha</label>
+                <input type="password" class="form-control" id="password" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Entrar</button>
+        </form>
+        <div class="text-center mt-3">
+            <a href="#" data-bs-toggle="modal" data-bs-target="#registerModal">Cadastrar-se</a>
+        </div>
+    </div>
+</div>
+
+<!-- Main Application -->
+<div class="main-app" id="mainApp">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container-fluid">
+            <button class="btn btn-outline-light" id="menuToggle"><i class="fas fa-bars"></i></button>
+            <span class="navbar-brand">Sistema Oficina</span>
+            <div>
+                <button class="btn btn-outline-light me-2 position-relative" id="notificationsBtn">
+                    <i class="fas fa-bell"></i>
+                    <span id="notificationCount" class="notification-count" style="display:none;">0</span>
+                </button>
+                <button class="btn btn-outline-light me-2" id="searchBtn"><i class="fas fa-search"></i></button>
+                <button class="btn btn-outline-light" id="cameraBtn"><i class="fas fa-camera"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="p-3">
+            <h4><i class="fas fa-user-circle"></i> <span id="userName"></span></h4>
+            <hr>
+            <div id="adminPanel" style="display:none;">
+                <h5><i class="fas fa-shield-alt"></i> Painel Admin</h5>
+                <div class="admin-card" onclick="showUserManagement()"><i class="fas fa-users"></i> Gerenciar Usuários</div>
+                <div class="admin-card" onclick="showSectorManagement()"><i class="fas fa-map-marker-alt"></i> Gerenciar Setores</div>
+                <div class="admin-card" onclick="showAccessControl()"><i class="fas fa-fingerprint"></i> Controlador(a) de Acesso</div>
+                <div class="admin-card" onclick="exportToExcel()"><i class="fas fa-file-excel"></i> Exportar Dados</div>
+                <hr>
+            </div>
+            <div id="approvalPanel" style="display:none;">
+                <h5><i class="fas fa-check-double"></i> Aprovações Pendentes</h5>
+                <div id="pendingApprovalsList"></div>
+                <hr>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Personalizar Fundo</label>
+                <input type="color" class="form-control mb-2" id="bgColor" value="#f0f2f5">
+                <label class="form-label">Imagem de Fundo</label>
+                <input type="file" class="form-control" id="bgImage" accept="image/*">
+                <button class="btn btn-secondary btn-sm mt-2" id="resetBg">Resetar Fundo</button>
+            </div>
+            <hr>
+            <h5>Estatísticas Gerais</h5>
+            <div id="stats"></div>
+            <hr>
+            <button class="btn btn-danger w-100" id="logoutBtn">Sair</button>
+        </div>
+    </div>
+
+    <div class="container-fluid p-3" id="mainContent">
+        <div class="search-container" id="searchContainer" style="display:none;">
+            <div class="search-input-group">
+                <input type="text" id="searchInput" placeholder="Buscar por placa ou chassis..." class="form-control">
+                <button class="btn btn-primary" onclick="searchVehicle()"><i class="fas fa-search"></i> Buscar</button>
+                <button class="btn btn-secondary" onclick="closeSearch()"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="searchResults" class="mt-2"></div>
+        </div>
+
+        <div class="sector-stats" id="sectorStats">
+            <h5>📊 Resumo por Setor</h5>
+            <div class="row g-2" id="statsSummary"></div>
+        </div>
+
+        <div class="sector-tabs" id="sectorTabs"></div>
+        <div id="vehiclesBySector"></div>
+    </div>
+
+    <button class="btn-camera" id="floatingCameraBtn"><i class="fas fa-camera fa-2x"></i></button>
+</div>
+
+<!-- Notifications Modal -->
+<div class="modal fade" id="notificationsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🔔 Notificações</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="notificationsList"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Camera Modal -->
+<div class="camera-modal" id="cameraModal">
+    <video id="video" autoplay playsinline></video>
+    <div class="camera-controls">
+        <button class="btn btn-danger" id="closeCamera"><i class="fas fa-times"></i> Fechar</button>
+        <button class="btn btn-success" id="takePhoto"><i class="fas fa-camera"></i> Tirar Foto</button>
+    </div>
+    <canvas id="canvas" style="display: none;"></canvas>
+</div>
+
+<!-- Signature Editor Modal -->
+<div class="modal fade" id="signatureEditorModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">✍️ Editor de Assinatura Digital</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Assine na tela abaixo:</p>
+                <div class="signature-container">
+                    <canvas id="editorSignatureCanvas" class="signature-canvas" width="400" height="150"></canvas>
+                </div>
+                <div class="d-grid gap-2 mt-2">
+                    <button class="btn btn-secondary" onclick="clearEditorSignature()">Limpar</button>
+                    <button class="btn btn-primary" onclick="saveEditorSignature()">Salvar Assinatura</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Media Upload Modal for Funilaria -->
+<div class="modal fade" id="mediaUploadModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📸 Mídias do Veículo - Funilaria</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Adicionar Foto</label>
+                    <input type="file" class="form-control" id="mediaPhotoInput" accept="image/*" capture="environment">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Adicionar Vídeo</label>
+                    <input type="file" class="form-control" id="mediaVideoInput" accept="video/*" capture="environment">
+                </div>
+                <button class="btn btn-primary w-100 mb-3" onclick="addMedia()">+ Adicionar Mídia</button>
+                <hr>
+                <div id="mediaGallery" class="media-gallery"></div>
+                <button class="btn btn-success w-100 mt-3" onclick="saveMedia()">Salvar Mídias</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle Form Modal -->
+<div class="modal fade" id="vehicleModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📝 Registrar Entrada de Veículo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="vehicleForm">
+                    <div class="mb-3">
+                        <label class="form-label">Placa *</label>
+                        <input type="text" class="form-control" id="plate" placeholder="ABC-1234" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Chassis</label>
+                        <input type="text" class="form-control" id="chassis" placeholder="9BWZZZ377VT004251">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Setor *</label>
+                        <select class="form-control" id="sector" required>
+                            <option value="">Selecione...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="thirdPartyField" style="display:none;">
+                        <label class="form-label">Empresa Terceirizada</label>
+                        <input type="text" class="form-control" id="thirdPartyName" placeholder="Nome da empresa">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Foto do Veículo (Entrada)</label>
+                        <div id="vehiclePhotoPreview"></div>
+                        <input type="hidden" id="vehiclePhotoData">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Foto do Estepe (Entrada)</label>
+                        <div id="sparePhotoPreview"></div>
+                        <input type="hidden" id="sparePhotoData">
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="needSparePhoto">
+                            <label class="form-check-label" for="needSparePhoto">Adicionar foto do estepe</label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Registrar Entrada</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Register User Modal -->
+<div class="modal fade" id="registerModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📝 Cadastro de Usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="registerForm">
+                    <div class="mb-3">
+                        <label>Nome *</label>
+                        <input type="text" class="form-control" id="regName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Usuário *</label>
+                        <input type="text" class="form-control" id="regUsername" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Senha *</label>
+                        <input type="password" class="form-control" id="regPassword" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>WhatsApp</label>
+                        <input type="tel" class="form-control" id="regPhone" placeholder="(11) 99999-9999">
+                    </div>
+                    <div class="mb-3">
+                        <label>Função *</label>
+                        <select class="form-control" id="regRole" required onchange="toggleSignatureField()">
+                            <option value="user">Usuário Comum</option>
+                            <option value="caixa">Caixa</option>
+                            <option value="gerente">Gerente</option>
+                            <option value="chefe_oficina">Chefe de Oficina</option>
+                            <option value="controle_acesso">Controlador(a) de Acesso</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    <div id="signatureField" style="display:none;">
+                        <label>Assinatura Digital *</label>
+                        <div class="signature-container">
+                            <canvas id="regSignatureCanvas" class="signature-canvas" width="400" height="150"></canvas>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm mt-1" onclick="openSignatureEditor('reg')">Abrir Editor de Assinatura</button>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 mt-3">Cadastrar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">✏️ Editar Usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editUserForm">
+                    <input type="hidden" id="editUsername">
+                    <div class="mb-3">
+                        <label>Nome</label>
+                        <input type="text" class="form-control" id="editName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Nova Senha (deixe em branco para manter)</label>
+                        <input type="password" class="form-control" id="editPassword" placeholder="Nova senha">
+                    </div>
+                    <div class="mb-3">
+                        <label>WhatsApp</label>
+                        <input type="tel" class="form-control" id="editPhone" placeholder="(11) 99999-9999">
+                    </div>
+                    <div class="mb-3">
+                        <label>Função *</label>
+                        <select class="form-control" id="editRole" required onchange="toggleEditSignatureField()">
+                            <option value="user">Usuário Comum</option>
+                            <option value="caixa">Caixa</option>
+                            <option value="gerente">Gerente</option>
+                            <option value="chefe_oficina">Chefe de Oficina</option>
+                            <option value="controle_acesso">Controlador(a) de Acesso</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+                    <div id="editSignatureField" style="display:none;">
+                        <label>Assinatura Digital</label>
+                        <div class="signature-container">
+                            <canvas id="editSignatureCanvas" class="signature-canvas" width="400" height="150"></canvas>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm mt-1" onclick="openSignatureEditor('edit')">Abrir Editor de Assinatura</button>
+                        <button type="button" class="btn btn-info btn-sm mt-1" onclick="loadExistingSignature()">Carregar Assinatura Existente</button>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 mt-3">Salvar Alterações</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Approval Modal -->
+<div class="modal fade" id="approvalModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">✍️ Aprovar Saída de Veículo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Veículo:</strong> <span id="approvalVehiclePlate"></span></p>
+                <p><strong>Solicitado por:</strong> <span id="approvalRequestedBy"></span></p>
+                <p><strong>Data da solicitação:</strong> <span id="approvalDate"></span></p>
+                <hr>
+                <div class="signature-container">
+                    <canvas id="approvalSignatureCanvas" class="signature-canvas" width="400" height="150"></canvas>
+                </div>
+                <button class="btn btn-secondary btn-sm w-100 mt-1" onclick="clearApprovalSignature()">Limpar Assinatura</button>
+                <hr>
+                <div class="d-grid gap-2">
+                    <button class="btn btn-success" onclick="approveExit()"><i class="fas fa-check"></i> Aprovar Saída</button>
+                    <button class="btn btn-danger" onclick="rejectExit()"><i class="fas fa-times"></i> Rejeitar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle Details Modal -->
+<div class="modal fade" id="vehicleDetailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalhes do Veículo</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="vehicleDetailContent"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Exit Photos Modal -->
+<div class="modal fade" id="exitPhotosModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">📸 Fotos de Saída</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Veículo:</strong> <span id="exitPhotosPlate"></span></p>
+                <button class="btn btn-primary w-100 mb-2" onclick="openExitCamera('plate')">
+                    <i class="fas fa-camera"></i> Tirar Foto da Placa (Saída) - Obrigatório
+                </button>
+                <div id="exitPlatePreview"></div>
+                <button class="btn btn-info w-100 mb-2 mt-2" onclick="openExitCamera('spare')">
+                    <i class="fas fa-camera-retro"></i> Tirar Foto do Estepe (Saída)
+                </button>
+                <div id="exitSparePreview"></div>
+                <button class="btn btn-success w-100 mt-3" onclick="saveExitPhotos()">
+                    <i class="fas fa-save"></i> Salvar Fotos e Finalizar Saída
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Access Control Modal -->
+<div class="modal fade" id="accessControlModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🔐 Controlador(a) de Acesso - Saídas Autorizadas</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" class="form-control" id="accessSearch" placeholder="Buscar por placa ou autorizador...">
+                    <button class="btn btn-primary mt-2" onclick="filterAccessHistory()">Filtrar</button>
+                </div>
+                <div id="accessHistoryList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Management Modal -->
+<div class="modal fade" id="userManagementModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">👥 Gerenciar Usuários</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body"><div id="usersList"></div></div>
+        </div>
+    </div>
+</div>
+
+<!-- Sector Management Modal -->
+<div class="modal fade" id="sectorManagementModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🏭 Gerenciar Setores</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <input type="text" id="newSectorName" class="form-control" placeholder="Novo setor">
+                    <button class="btn btn-primary mt-2 w-100" onclick="addNewSector()">+ Adicionar Setor</button>
+                </div>
+                <hr>
+                <div id="sectorsList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<audio id="notificationSound"><source src="https://www.soundjay.com/misc/sounds/bell-ringing-05.mp3" type="audio/mpeg"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Supabase Configuration
+const SUPABASE_URL = 'https://seu-projeto.supabase.co';
+const SUPABASE_KEY = 'sua-chave-anon';
+
+// Inicialização do Supabase
+let supabaseClient = null;
+
+// Estado global
+let db;
+let currentUser = null;
+let stream = null;
+let currentPhotoType = 'vehicle';
+let currentSectorFilter = 'todos';
+let allSectors = [];
+let allUsers = [];
+let pendingApprovalId = null;
+let regSignaturePad = null;
+let editSignaturePad = null;
+let approvalSignaturePad = null;
+let editorSignaturePad = null;
+let currentEditorContext = null;
+let currentMediaVehicleId = null;
+let pendingMediaList = [];
+let pendingExitPhotos = { plate: null, spare: null };
+let pendingVehicleId = null;
+let pendingExitApprovalId = null;
+
+// Inicialização
+document.addEventListener('DOMContentLoaded', async () => {
+    // Splash screen
+    setTimeout(() => {
+        const splash = document.getElementById('splashContainer');
+        splash.classList.add('hide');
+        setTimeout(() => { splash.style.display = 'none'; document.getElementById('loginContainer').classList.add('active'); }, 500);
+    }, 1500);
+    
+    await initSupabase();
+    await loadSectorsFromSupabase();
+    await loadUsersFromSupabase();
+    await loadVehiclesFromSupabase();
+    
+    // Verificar se existe admin, se não criar
+    const adminExists = allUsers.find(u => u.username === 'admin');
+    if (!adminExists) {
+        await createAdminUser();
+        await loadUsersFromSupabase();
+    }
+    
+    // Login
+    document.getElementById('loginForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        
+        const user = allUsers.find(u => u.username === username && u.password === password);
+        
+        if (user) {
+            currentUser = user;
+            document.getElementById('userName').innerHTML = `${user.name} (${getRoleName(user.role)})`;
+            
+            if (user.role === 'admin') document.getElementById('adminPanel').style.display = 'block';
+            if (['caixa', 'gerente', 'chefe_oficina', 'admin'].includes(user.role)) {
+                document.getElementById('approvalPanel').style.display = 'block';
+                await loadPendingApprovals();
+            }
+            
+            document.getElementById('loginContainer').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            await renderSectorView();
+            updateNotificationBadge();
+            
+            setInterval(async () => {
+                if (currentUser && ['caixa', 'gerente', 'chefe_oficina', 'admin'].includes(currentUser.role)) {
+                    await loadPendingApprovals();
+                }
+                await updateNotificationBadge();
+            }, 5000);
+            
+            Swal.fire('Bem-vindo!', `Olá ${user.name}`, 'success');
+        } else {
+            Swal.fire('Erro', 'Usuário ou senha inválidos', 'error');
+        }
+    };
+    
+    // Register with signature
+    document.getElementById('registerForm').onsubmit = async (e) => {
+        e.preventDefault();
+        
+        const role = document.getElementById('regRole').value;
+        const needsSignature = ['caixa', 'gerente', 'chefe_oficina'].includes(role);
+        
+        if (needsSignature && (!regSignaturePad || regSignaturePad.isEmpty())) {
+            Swal.fire('Erro', 'A assinatura digital é obrigatória para esta função!', 'error');
+            return;
+        }
+        
+        // Verificar se já existe gerente ou chefe de oficina
+        if (role === 'gerente') {
+            const existingGerente = allUsers.find(u => u.role === 'gerente');
+            if (existingGerente) {
+                Swal.fire('Erro', 'Já existe um Gerente cadastrado! Apenas um gerente é permitido.', 'error');
+                return;
+            }
+        }
+        
+        if (role === 'chefe_oficina') {
+            const existingChefe = allUsers.find(u => u.role === 'chefe_oficina');
+            if (existingChefe) {
+                Swal.fire('Erro', 'Já existe um Chefe de Oficina cadastrado! Apenas um é permitido.', 'error');
+                return;
+            }
+        }
+        
+        const newUser = {
+            username: document.getElementById('regUsername').value,
+            password: document.getElementById('regPassword').value,
+            name: document.getElementById('regName').value,
+            role: role,
+            phone: document.getElementById('regPhone').value,
+            signature: needsSignature && regSignaturePad ? regSignaturePad.toDataURL() : null,
+            created_at: new Date().toISOString()
+        };
+        
+        try {
+            const { data, error } = await supabaseClient.from('users').insert([newUser]);
+            if (error) throw error;
+            await loadUsersFromSupabase();
+            Swal.fire('Sucesso', 'Usuário cadastrado com sucesso!', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('registerModal')).hide();
+            document.getElementById('registerForm').reset();
+            if (regSignaturePad) regSignaturePad.clear();
+        } catch (error) {
+            Swal.fire('Erro', error.message || 'Usuário já existe!', 'error');
+        }
+    };
+    
+    // Notifications
+    document.getElementById('notificationsBtn').onclick = async () => {
+        await loadNotifications();
+        new bootstrap.Modal(document.getElementById('notificationsModal')).show();
+    };
+    
+    // Search
+    document.getElementById('searchBtn').onclick = () => {
+        const container = document.getElementById('searchContainer');
+        container.style.display = container.style.display === 'none' ? 'block' : 'none';
+        if (container.style.display === 'block') document.getElementById('searchInput').focus();
+    };
+    
+    // Camera
+    const openCamera = () => { document.getElementById('cameraModal').classList.add('active'); startCamera(); };
+    document.getElementById('cameraBtn').onclick = openCamera;
+    document.getElementById('floatingCameraBtn').onclick = openCamera;
+    
+    document.getElementById('closeCamera').onclick = () => {
+        document.getElementById('cameraModal').classList.remove('active');
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    };
+    
+    document.getElementById('takePhoto').onclick = async () => {
+        const photoData = takePhoto();
+        const preview = document.createElement('img');
+        preview.src = photoData;
+        preview.style.width = '100%';
+        preview.style.borderRadius = '10px';
+        
+        if (currentPhotoType === 'vehicle') {
+            document.getElementById('vehiclePhotoPreview').innerHTML = '';
+            document.getElementById('vehiclePhotoPreview').appendChild(preview);
+            document.getElementById('vehiclePhotoData').value = photoData;
+            
+            const plate = await recognizePlate();
+            if (plate) document.getElementById('plate').value = plate;
+            
+            if (confirm('Adicionar foto do estepe?')) {
+                currentPhotoType = 'spare';
+                Swal.fire('Próximo', 'Tire a foto do estepe', 'info');
+                return;
+            }
+        } else {
+            document.getElementById('sparePhotoPreview').innerHTML = '';
+            document.getElementById('sparePhotoPreview').appendChild(preview);
+            document.getElementById('sparePhotoData').value = photoData;
+            currentPhotoType = 'vehicle';
+        }
+        
+        document.getElementById('closeCamera').click();
+        new bootstrap.Modal(document.getElementById('vehicleModal')).show();
+    };
+    
+    document.getElementById('sector').onchange = (e) => {
+        document.getElementById('thirdPartyField').style.display = e.target.value === 'terceiro' ? 'block' : 'none';
+    };
+    
+    document.getElementById('needSparePhoto').onchange = (e) => {
+        if (e.target.checked) { currentPhotoType = 'spare'; openCamera(); }
+    };
+    
+    document.getElementById('vehicleForm').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!document.getElementById('plate').value) return Swal.fire('Erro', 'Placa obrigatória!', 'error');
+        
+        const vehicle = {
+            plate: document.getElementById('plate').value.toUpperCase(),
+            chassis: document.getElementById('chassis').value,
+            sector: document.getElementById('sector').value,
+            third_party: document.getElementById('thirdPartyName').value,
+            entry_plate_photo: document.getElementById('vehiclePhotoData').value,
+            entry_spare_photo: document.getElementById('sparePhotoData').value,
+            entry_date: new Date().toISOString(),
+            last_update: new Date().toISOString(),
+            status: 'entrada',
+            user: currentUser.username,
+            user_name: currentUser.name,
+            media_list: []
+        };
+        
+        const { data, error } = await supabaseClient.from('vehicles').insert([vehicle]);
+        if (error) {
+            Swal.fire('Erro', error.message, 'error');
+        } else {
+            Swal.fire('Sucesso', 'Veículo registrado!', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('vehicleModal')).hide();
+            document.getElementById('vehicleForm').reset();
+            document.getElementById('vehiclePhotoPreview').innerHTML = '';
+            document.getElementById('sparePhotoPreview').innerHTML = '';
+            await loadVehiclesFromSupabase();
+            await renderSectorView();
+        }
+    };
+    
+    // Menu
+    let sidebarOpen = false;
+    document.getElementById('menuToggle').onclick = () => {
+        sidebarOpen = !sidebarOpen;
+        document.getElementById('sidebar').classList.toggle('active', sidebarOpen);
+        document.getElementById('sidebarOverlay').classList.toggle('active', sidebarOpen);
+    };
+    document.getElementById('sidebarOverlay').onclick = () => {
+        sidebarOpen = false;
+        document.getElementById('sidebar').classList.remove('active');
+        document.getElementById('sidebarOverlay').classList.remove('active');
+    };
+    
+    // Background
+    document.getElementById('bgColor').onchange = (e) => {
+        document.getElementById('mainContent').style.backgroundColor = e.target.value;
+        document.getElementById('mainContent').style.backgroundImage = 'none';
+    };
+    document.getElementById('bgImage').onchange = (e) => {
+        if (e.target.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                document.getElementById('mainContent').style.backgroundImage = `url(${event.target.result})`;
+                document.getElementById('mainContent').style.backgroundSize = 'cover';
+                document.getElementById('mainContent').style.backgroundAttachment = 'fixed';
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        }
+    };
+    document.getElementById('resetBg').onclick = () => {
+        document.getElementById('mainContent').style.backgroundColor = '#f0f2f5';
+        document.getElementById('mainContent').style.backgroundImage = 'none';
+        document.getElementById('bgColor').value = '#f0f2f5';
+        document.getElementById('bgImage').value = '';
+    };
+    
+    // Logout
+    document.getElementById('logoutBtn').onclick = () => {
+        currentUser = null;
+        document.getElementById('mainApp').style.display = 'none';
+        document.getElementById('loginContainer').style.display = 'flex';
+        document.getElementById('adminPanel').style.display = 'none';
+        document.getElementById('approvalPanel').style.display = 'none';
+        if (stream) stream.getTracks().forEach(track => track.stop());
+    };
+    
+    // Signature pad initialization
+    initRegSignaturePad();
+});
+
+// Funções Supabase
+async function initSupabase() {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
+    await new Promise(resolve => { script.onload = resolve; document.head.appendChild(script); });
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+}
+
+async function loadSectorsFromSupabase() {
+    const { data, error } = await supabaseClient.from('sectors').select('*');
+    if (!error && data && data.length > 0) {
+        allSectors = data.map(s => s.name);
+    } else {
+        allSectors = ['oficina', 'lavagem', 'funilaria', 'controle_acesso', 'box1', 'box2', 'box3', 'recepcao', 'alinhamento', 'terceiro'];
+        for (const sector of allSectors) {
+            await supabaseClient.from('sectors').insert([{ name: sector }]);
+        }
+    }
+    updateSectorSelects();
+}
+
+async function loadUsersFromSupabase() {
+    const { data, error } = await supabaseClient.from('users').select('*');
+    if (!error) allUsers = data || [];
+}
+
+async function loadVehiclesFromSupabase() {
+    const { data, error } = await supabaseClient.from('vehicles').select('*');
+    if (!error) window.vehiclesList = data || [];
+}
+
+async function updateVehicleInSupabase(id, updates) {
+    const { error } = await supabaseClient.from('vehicles').update(updates).eq('id', id);
+    if (error) console.error('Error updating vehicle:', error);
+    await loadVehiclesFromSupabase();
+}
+
+async function createAdminUser() {
+    const adminUser = {
+        username: 'admin',
+        password: 'admin123',
+        name: 'Administrador',
+        role: 'admin',
+        phone: '',
+        signature: null,
+        created_at: new Date().toISOString()
+    };
+    await supabaseClient.from('users').insert([adminUser]);
+}
+
+async function sendNotification(userId, title, message, type, relatedId) {
+    const notification = {
+        user_id: userId,
+        title: title,
+        message: message,
+        type: type,
+        related_id: relatedId,
+        read: false,
+        created_at: new Date().toISOString()
+    };
+    await supabaseClient.from('notifications').insert([notification]);
+    const sound = document.getElementById('notificationSound');
+    if (sound) sound.play();
+    updateNotificationBadge();
+}
+
+async function updateNotificationBadge() {
+    if (!currentUser) return;
+    const { data, error } = await supabaseClient.from('notifications').select('*').eq('user_id', currentUser.username).eq('read', false);
+    const unreadCount = error ? 0 : data.length;
+    const badge = document.getElementById('notificationCount');
+    if (unreadCount > 0) {
+        badge.style.display = 'inline-block';
+        badge.innerText = unreadCount;
+    } else {
+        badge.style.display = 'none';
+    }
+}
+
+async function loadNotifications() {
+    const { data, error } = await supabaseClient.from('notifications').select('*').eq('user_id', currentUser.username).order('created_at', { ascending: false });
+    const notifications = error ? [] : data;
+    const container = document.getElementById('notificationsList');
+    if (notifications.length === 0) {
+        container.innerHTML = '<div class="alert alert-info">Nenhuma notificação</div>';
+    } else {
+        container.innerHTML = notifications.map(notif => `
+            <div class="notification-item ${!notif.read ? 'unread' : ''}" onclick="markNotificationAsRead(${notif.id})">
+                <strong>${notif.title}</strong><br>
+                <small>${notif.message}</small><br>
+                <small class="text-muted">${new Date(notif.created_at).toLocaleString()}</small>
+            </div>
+        `).join('');
+    }
+}
+
+async function markNotificationAsRead(id) {
+    await supabaseClient.from('notifications').update({ read: true }).eq('id', id);
+    await loadNotifications();
+    updateNotificationBadge();
+}
+
+// Request Exit Approval
+async function requestExitApproval(vehicleId) {
+    const vehicle = window.vehiclesList.find(v => v.id === vehicleId);
+    
+    const approval = {
+        vehicle_id: vehicleId,
+        vehicle_plate: vehicle.plate,
+        requested_by: currentUser.username,
+        requested_by_name: currentUser.name,
+        status: 'pending',
+        created_at: new Date().toISOString()
+    };
+    
+    const { data, error } = await supabaseClient.from('pending_approvals').insert([approval]);
+    const approvalId = data ? data[0].id : null;
+    
+    const approvers = allUsers.filter(u => ['caixa', 'gerente', 'chefe_oficina', 'admin'].includes(u.role));
+    for (const approver of approvers) {
+        await sendNotification(approver.username, '🔄 Solicitação de Saída', `${currentUser.name} solicitou autorização para saída do veículo ${vehicle.plate}`, 'approval_request', approvalId);
+    }
+    
+    await updateVehicleInSupabase(vehicleId, { status: 'pendente', last_update: new Date().toISOString() });
+    await loadVehiclesFromSupabase();
+    await renderSectorView();
+    if (['caixa', 'gerente', 'chefe_oficina', 'admin'].includes(currentUser.role)) {
+        await loadPendingApprovals();
+    }
+    Swal.fire('Sucesso', 'Solicitação enviada! Aguardando aprovação.', 'success');
+}
+
+async function loadPendingApprovals() {
+    const { data, error } = await supabaseClient.from('pending_approvals').select('*').eq('status', 'pending');
+    const pending = error ? [] : data;
+    const container = document.getElementById('pendingApprovalsList');
+    if (pending.length === 0) {
+        container.innerHTML = '<div class="text-muted small">Nenhuma aprovação pendente</div>';
+    } else {
+        container.innerHTML = pending.map(approval => `
+            <div class="approval-card" onclick="showApprovalModal(${approval.id})">
+                <strong>🚗 ${approval.vehicle_plate}</strong><br>
+                <small>Solicitado por: ${approval.requested_by_name}</small><br>
+                <small>${new Date(approval.created_at).toLocaleString()}</small>
+            </div>
+        `).join('');
+    }
+}
+
+async function showApprovalModal(approvalId) {
+    pendingApprovalId = approvalId;
+    const { data, error } = await supabaseClient.from('pending_approvals').select('*').eq('id', approvalId);
+    const approval = error ? null : data[0];
+    
+    document.getElementById('approvalVehiclePlate').innerText = approval.vehicle_plate;
+    document.getElementById('approvalRequestedBy').innerText = approval.requested_by_name;
+    document.getElementById('approvalDate').innerText = new Date(approval.created_at).toLocaleString();
+    
+    initApprovalSignaturePad();
+    new bootstrap.Modal(document.getElementById('approvalModal')).show();
+}
+
+async function approveExit() {
+    if (!approvalSignaturePad || approvalSignaturePad.isEmpty()) {
+        Swal.fire('Erro', 'Sua assinatura é obrigatória para aprovar a saída!', 'error');
+        return;
+    }
+    
+    const { data, error } = await supabaseClient.from('pending_approvals').select('*').eq('id', pendingApprovalId);
+    const approval = error ? null : data[0];
+    
+    if (approval) {
+        await supabaseClient.from('pending_approvals').update({
+            status: 'approved',
+            approved_by: currentUser.username,
+            approved_by_name: currentUser.name,
+            approved_at: new Date().toISOString(),
+            approval_signature: approvalSignaturePad.toDataURL()
+        }).eq('id', pendingApprovalId);
+        
+        const vehicle = window.vehiclesList.find(v => v.id === approval.vehicle_id);
+        
+        // Salvar no histórico de acesso
+        await supabaseClient.from('access_history').insert([{
+            vehicle_id: approval.vehicle_id,
+            plate: vehicle.plate,
+            requested_by: approval.requested_by,
+            requested_by_name: approval.requested_by_name,
+            approved_by: currentUser.username,
+            approved_by_name: currentUser.name,
+            approval_signature: approvalSignaturePad.toDataURL(),
+            entry_plate_photo: vehicle.entry_plate_photo,
+            entry_spare_photo: vehicle.entry_spare_photo,
+            date: new Date().toISOString()
+        }]);
+        
+        pendingVehicleId = approval.vehicle_id;
+        pendingExitApprovalId = pendingApprovalId;
+        
+        Swal.fire('Sucesso', 'Assinatura registrada! Agora tire as fotos de saída.', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('approvalModal')).hide();
+        
+        const vehicleData = window.vehiclesList.find(v => v.id === pendingVehicleId);
+        document.getElementById('exitPhotosPlate').innerText = vehicleData.plate;
+        pendingExitPhotos = { plate: null, spare: null };
+        document.getElementById('exitPlatePreview').innerHTML = '';
+        document.getElementById('exitSparePreview').innerHTML = '';
+        new bootstrap.Modal(document.getElementById('exitPhotosModal')).show();
+    }
+}
+
+async function rejectExit() {
+    const { data, error } = await supabaseClient.from('pending_approvals').select('*').eq('id', pendingApprovalId);
+    const approval = error ? null : data[0];
+    
+    if (approval) {
+        await supabaseClient.from('pending_approvals').update({
+            status: 'rejected'
+        }).eq('id', pendingApprovalId);
+        
+        await updateVehicleInSupabase(approval.vehicle_id, { status: 'entrada', last_update: new Date().toISOString() });
+        
+        await sendNotification(approval.requested_by, '❌ Saída Rejeitada', `Sua solicitação de saída para o veículo ${approval.vehicle_plate} foi REJEITADA por ${currentUser.name}`, 'rejected', approval.vehicle_id);
+        
+        Swal.fire('Sucesso', 'Solicitação rejeitada!', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('approvalModal')).hide();
+        await loadVehiclesFromSupabase();
+        await renderSectorView();
+        await loadPendingApprovals();
+    }
+}
+
+// Exit Photos Functions
+function openExitCamera(type) {
+    document.getElementById('exitCameraModal').classList.add('active');
+    startExitCamera();
+    window.currentExitPhotoType = type;
+}
+
+async function startExitCamera() {
+    try {
+        if (stream) stream.getTracks().forEach(track => track.stop());
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        document.getElementById('exitVideo').srcObject = stream;
+    } catch (err) {
+        Swal.fire('Erro', 'Não foi possível acessar a câmera', 'error');
+    }
+}
+
+async function saveExitPhotos() {
+    if (!pendingExitPhotos.plate) {
+        Swal.fire('Aviso', 'A foto da placa na saída é obrigatória!', 'warning');
+        return;
+    }
+    
+    await updateVehicleInSupabase(pendingVehicleId, {
+        exit_plate_photo: pendingExitPhotos.plate,
+        exit_spare_photo: pendingExitPhotos.spare || null,
+        status: 'saida',
+        exit_date: new Date().toISOString(),
+        last_update: new Date().toISOString()
+    });
+    
+    // Atualizar histórico de acesso com fotos de saída
+    await supabaseClient.from('access_history').update({
+        exit_plate_photo: pendingExitPhotos.plate,
+        exit_spare_photo: pendingExitPhotos.spare || null
+    }).eq('vehicle_id', pendingVehicleId);
+    
+    // Marcar aprovação como finalizada
+    if (pendingExitApprovalId) {
+        await supabaseClient.from('pending_approvals').update({
+            exit_photos_taken: true
+        }).eq('id', pendingExitApprovalId);
+    }
+    
+    // Notificar solicitante
+    const vehicle = window.vehiclesList.find(v => v.id === pendingVehicleId);
+    await sendNotification(vehicle.user, '✅ Saída Finalizada', `A saída do veículo ${vehicle.plate} foi concluída com todas as fotos!`, 'exit_completed', pendingVehicleId);
+    
+    Swal.fire('Sucesso', 'Fotos de saída salvas e veículo liberado!', 'success');
+    bootstrap.Modal.getInstance(document.getElementById('exitPhotosModal')).hide();
+    pendingExitPhotos = { plate: null, spare: null };
+    await loadVehiclesFromSupabase();
+    await renderSectorView();
+}
+
+// Funilaria Media Functions
+async function openMediaUpload(vehicleId) {
+    currentMediaVehicleId = vehicleId;
+    const vehicle = window.vehiclesList.find(v => v.id === vehicleId);
+    pendingMediaList = vehicle.media_list || [];
+    renderMediaGallery();
+    new bootstrap.Modal(document.getElementById('mediaUploadModal')).show();
+}
+
+function renderMediaGallery() {
+    const gallery = document.getElementById('mediaGallery');
+    if (!pendingMediaList || pendingMediaList.length === 0) {
+        gallery.innerHTML = '<div class="text-muted">Nenhuma mídia adicionada</div>';
+        return;
+    }
+    
+    gallery.innerHTML = pendingMediaList.map((media, index) => `
+        <div class="media-item">
+            ${media.type === 'image' ? `<img src="${media.url}" alt="Mídia ${index + 1}">` : `<video src="${media.url}" controls></video>`}
+            <div class="delete-media" onclick="removeMedia(${index})">×</div>
+        </div>
+    `).join('');
+}
+
+async function addMedia() {
+    const photoInput = document.getElementById('mediaPhotoInput');
+    const videoInput = document.getElementById('mediaVideoInput');
+    
+    if (photoInput.files.length > 0) {
+        const file = photoInput.files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            pendingMediaList.push({ type: 'image', url: e.target.result });
+            renderMediaGallery();
+        };
+        reader.readAsDataURL(file);
+        photoInput.value = '';
+    } else if (videoInput.files.length > 0) {
+        const file = videoInput.files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            pendingMediaList.push({ type: 'video', url: e.target.result });
+            renderMediaGallery();
+        };
+        reader.readAsDataURL(file);
+        videoInput.value = '';
+    } else {
+        Swal.fire('Aviso', 'Selecione uma foto ou vídeo primeiro!', 'warning');
+    }
+}
+
+function removeMedia(index) {
+    pendingMediaList.splice(index, 1);
+    renderMediaGallery();
+}
+
+async function saveMedia() {
+    await updateVehicleInSupabase(currentMediaVehicleId, { media_list: pendingMediaList, last_update: new Date().toISOString() });
+    Swal.fire('Sucesso', 'Mídias salvas com sucesso!', 'success');
+    bootstrap.Modal.getInstance(document.getElementById('mediaUploadModal')).hide();
+    await loadVehiclesFromSupabase();
+}
+
+// Funções de Assinatura
+function initRegSignaturePad() {
+    const canvas = document.getElementById('regSignatureCanvas');
+    if (canvas) {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 150;
+        regSignaturePad = new SignaturePad(canvas);
+    }
+}
+
+function initEditSignaturePad() {
+    const canvas = document.getElementById('editSignatureCanvas');
+    if (canvas) {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 150;
+        editSignaturePad = new SignaturePad(canvas);
+    }
+}
+
+function initApprovalSignaturePad() {
+    const canvas = document.getElementById('approvalSignatureCanvas');
+    if (canvas) {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = 150;
+        approvalSignaturePad = new SignaturePad(canvas);
+    }
+}
+
+function clearApprovalSignature() {
+    if (approvalSignaturePad) approvalSignaturePad.clear();
+}
+
+function openSignatureEditor(context) {
+    currentEditorContext = context;
+    const canvas = document.getElementById('editorSignatureCanvas');
+    canvas.width = canvas.offsetWidth;
+    canvas.height = 150;
+    editorSignaturePad = new SignaturePad(canvas);
+    new bootstrap.Modal(document.getElementById('signatureEditorModal')).show();
+}
+
+function clearEditorSignature() {
+    if (editorSignaturePad) editorSignaturePad.clear();
+}
+
+function saveEditorSignature() {
+    if (!editorSignaturePad || editorSignaturePad.isEmpty()) {
+        Swal.fire('Erro', 'Por favor, faça sua assinatura!', 'error');
+        return;
+    }
+    
+    const signatureData = editorSignaturePad.toDataURL();
+    
+    if (currentEditorContext === 'reg') {
+        if (regSignaturePad) {
+            const ctx = regSignaturePad.canvas.getContext('2d');
+            const img = new Image();
+            img.onload = () => {
+                ctx.clearRect(0, 0, regSignaturePad.canvas.width, regSignaturePad.canvas.height);
+                ctx.drawImage(img, 0, 0, regSignaturePad.canvas.width, regSignaturePad.canvas.height);
+            };
+            img.src = signatureData;
+        }
+    } else if (currentEditorContext === 'edit') {
+        if (editSignaturePad) {
+            const ctx = editSignaturePad.canvas.getContext('2d');
+            const img = new Image();
+            img.onload = () => {
+                ctx.clearRect(0, 0, editSignaturePad.canvas.width, editSignaturePad.canvas.height);
+                ctx.drawImage(img, 0, 0, editSignaturePad.canvas.width, editSignaturePad.canvas.height);
+            };
+            img.src = signatureData;
+        }
+    }
+    
+    bootstrap.Modal.getInstance(document.getElementById('signatureEditorModal')).hide();
+    Swal.fire('Sucesso', 'Assinatura salva!', 'success');
+}
+
+function toggleSignatureField() {
+    const role = document.getElementById('regRole').value;
+    const signatureField = document.getElementById('signatureField');
+    signatureField.style.display = ['caixa', 'gerente', 'chefe_oficina'].includes(role) ? 'block' : 'none';
+}
+
+function toggleEditSignatureField() {
+    const role = document.getElementById('editRole').value;
+    const signatureField = document.getElementById('editSignatureField');
+    signatureField.style.display = ['caixa', 'gerente', 'chefe_oficina'].includes(role) ? 'block' : 'none';
+}
+
+async function loadExistingSignature() {
+    const username = document.getElementById('editUsername').value;
+    const user = allUsers.find(u => u.username === username);
+    if (user && user.signature) {
+        const canvas = document.getElementById('editSignatureCanvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        img.onload = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        };
+        img.src = user.signature;
+    }
+}
+
+// Funções de UI
+function updateSectorSelects() {
+    const sectorSelect = document.getElementById('sector');
+    if (sectorSelect) {
+        sectorSelect.innerHTML = '<option value="">Selecione...</option>';
+        allSectors.forEach(sector => {
+            const option = document.createElement('option');
+            option.value = sector;
+            option.textContent = sector.replace(/_/g, ' ').toUpperCase();
+            sectorSelect.appendChild(option);
+        });
+    }
+}
+
+function getRoleName(role) {
+    const roles = {
+        'user': 'Usuário Comum',
+        'caixa': 'Caixa',
+        'gerente': 'Gerente',
+        'chefe_oficina': 'Chefe de Oficina',
+        'controle_acesso': 'Controlador(a) de Acesso',
+        'admin': 'Administrador'
+    };
+    return roles[role] || role;
+}
+
+function getRoleBadgeClass(role) {
+    const classes = {
+        'admin': 'bg-danger',
+        'gerente': 'bg-primary',
+        'chefe_oficina': 'bg-info',
+        'caixa': 'bg-success',
+        'controle_acesso': 'bg-secondary',
+        'user': 'bg-secondary'
+    };
+    return classes[role] || 'bg-secondary';
+}
+
+function getSectorIcon(sector) {
+    const icons = { 'oficina': '🔧', 'lavagem': '💧', 'funilaria': '🔨', 'controle_acesso': '🔐', 'recepcao': '🏢', 'alinhamento': '⚙️', 'terceiro': '🏭' };
+    return icons[sector] || '📍';
+}
+
+function getStatusText(vehicle) {
+    if (vehicle.status === 'saida') return 'Saída';
+    if (vehicle.status === 'pendente') return 'Aguardando Aprovação';
+    return 'Na Oficina';
+}
+
+// Renderização
+async function renderSectorView() {
+    await loadVehiclesFromSupabase();
+    const vehicles = window.vehiclesList || [];
+    const activeVehicles = vehicles.filter(v => v.status !== 'saida');
+    
+    const vehiclesBySector = {};
+    activeVehicles.forEach(vehicle => {
+        const sector = vehicle.sector || 'sem_setor';
+        if (!vehiclesBySector[sector]) vehiclesBySector[sector] = [];
+        vehiclesBySector[sector].push(vehicle);
+    });
+    
+    const tabsContainer = document.getElementById('sectorTabs');
+    tabsContainer.innerHTML = `
+        <div class="sector-tab ${currentSectorFilter === 'todos' ? 'active' : ''}" onclick="filterBySector('todos')">
+            📋 Todos <span class="count">${activeVehicles.length}</span>
+        </div>
+        ${allSectors.filter(s => vehiclesBySector[s]).map(sector => `
+            <div class="sector-tab ${currentSectorFilter === sector ? 'active' : ''}" onclick="filterBySector('${sector}')">
+                ${getSectorIcon(sector)} ${sector.replace(/_/g, ' ').toUpperCase()} <span class="count">${vehiclesBySector[sector].length}</span>
+            </div>
+        `).join('')}
+    `;
+    
+    const vehiclesContainer = document.getElementById('vehiclesBySector');
+    let vehiclesToShow = currentSectorFilter === 'todos' ? activeVehicles : (vehiclesBySector[currentSectorFilter] || []);
+    
+    if (vehiclesToShow.length === 0) {
+        vehiclesContainer.innerHTML = `<div class="alert alert-info text-center"><i class="fas fa-car fa-3x mb-2"></i><p>Nenhum veículo neste setor</p></div>`;
+    } else {
+        vehiclesContainer.innerHTML = vehiclesToShow.map(vehicle => `
+            <div class="vehicle-card" onclick="showVehicleDetails(${vehicle.id})">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong class="fs-5">🚗 ${vehicle.plate || 'Sem placa'}</strong>
+                            <span class="status-badge status-${vehicle.status}">${getStatusText(vehicle)}</span>
+                        </div>
+                        <div class="row small text-muted">
+                            <div class="col-6"><i class="fas fa-barcode"></i> Chassis: ${vehicle.chassis || 'N/A'}</div>
+                            <div class="col-6"><i class="fas fa-clock"></i> Entrada: ${new Date(vehicle.entry_date).toLocaleString()}</div>
+                        </div>
+                        ${vehicle.status === 'pendente' ? '<div class="text-warning small mt-1"><i class="fas fa-clock"></i> Aguardando aprovação da saída</div>' : ''}
+                        ${vehicle.third_party ? `<div class="mt-1 small"><i class="fas fa-building"></i> Terceiro: ${vehicle.third_party}</div>` : ''}
+                        ${vehicle.sector === 'funilaria' && vehicle.media_list && vehicle.media_list.length > 0 ? `<div class="mt-1 small text-info"><i class="fas fa-photo-video"></i> ${vehicle.media_list.length} mídias anexadas</div>` : ''}
+                    </div>
+                    <i class="fas fa-chevron-right text-muted"></i>
+                </div>
+            </div>
+        `).join('');
+    }
+    
+    const statsContainer = document.getElementById('statsSummary');
+    const topSectors = Object.entries(vehiclesBySector).sort((a, b) => b[1].length - a[1].length).slice(0, 4);
+    statsContainer.innerHTML = `
+        <div class="col-6 col-md-3 mb-2"><div class="stat-card"><div class="fs-4">${activeVehicles.length}</div><small>Total</small></div></div>
+        ${topSectors.map(([sector, cars]) => `<div class="col-6 col-md-3 mb-2"><div class="stat-card" style="background: linear-gradient(135deg, #28a745, #20c997);"><div class="fs-4">${cars.length}</div><small>${sector.replace(/_/g, ' ').toUpperCase()}</small></div></div>`).join('')}
+    `;
+    
+    document.getElementById('stats').innerHTML = `
+        <div><strong>Total:</strong> ${activeVehicles.length}</div>
+        <div><strong>Setores ativos:</strong> ${Object.keys(vehiclesBySector).length}</div>
+        <hr><div class="small">${Object.entries(vehiclesBySector).slice(0, 5).map(([s, c]) => `• ${s.replace(/_/g, ' ').toUpperCase()}: ${c.length}`).join('<br>')}</div>
+    `;
+}
+
+window.filterBySector = (sector) => {
+    currentSectorFilter = sector;
+    renderSectorView();
+};
+
+// Show vehicle details
+window.showVehicleDetails = async (id) => {
+    await loadVehiclesFromSupabase();
+    const vehicle = window.vehiclesList.find(v => v.id === id);
+    
+    const canRequestExit = vehicle.status !== 'saida' && vehicle.status !== 'pendente';
+    const isFunilaria = vehicle.sector === 'funilaria';
+    
+    const mediaGalleryHtml = vehicle.media_list && vehicle.media_list.length > 0 ? `
+        <hr>
+        <h6>📸 Mídias do Veículo (Funilaria)</h6>
+        <div class="media-gallery">
+            ${vehicle.media_list.map((media, idx) => `
+                <div class="media-item">
+                    ${media.type === 'image' ? `<img src="${media.url}" alt="Mídia ${idx + 1}">` : `<video src="${media.url}" controls></video>`}
+                </div>
+            `).join('')}
+        </div>
+    ` : '';
+    
+    const content = `
+        <div class="text-center">
+            <h6>📸 FOTOS DE ENTRADA</h6>
+            ${vehicle.entry_plate_photo ? `<img src="${vehicle.entry_plate_photo}" style="max-width:100%; border-radius:10px; margin-bottom:10px;"><br><small>Foto da Placa (Entrada)</small>` : '<div class="alert alert-secondary">Sem foto de entrada</div>'}
+            ${vehicle.entry_spare_photo ? `<hr><img src="${vehicle.entry_spare_photo}" style="max-width:100%; border-radius:10px;"><br><small>Foto do Estepe (Entrada)</small>` : ''}
+            <hr>
+            <h6>📸 FOTOS DE SAÍDA</h6>
+            ${vehicle.exit_plate_photo ? `<img src="${vehicle.exit_plate_photo}" style="max-width:100%; border-radius:10px; margin-bottom:10px;"><br><small>Foto da Placa (Saída)</small>` : '<div class="alert alert-warning">Aguardando fotos de saída</div>'}
+            ${vehicle.exit_spare_photo ? `<hr><img src="${vehicle.exit_spare_photo}" style="max-width:100%; border-radius:10px;"><br><small>Foto do Estepe (Saída)</small>` : ''}
+            ${mediaGalleryHtml}
+            <hr>
+            <table class="table table-sm">
+                <tr><td><strong>Placa</strong>
